@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DB Mini-System</title>
 
   <link rel="stylesheet" href="assets/design.css" />
@@ -10,260 +11,259 @@
   <!-- Vue 3 CDN (no build tools needed) -->
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
+
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo">DB</div>
-      <div>
-        <h1>Backup & Restore Mini-System</h1>
-        <p class="sub">MySQL using(XAMPP) • mysqldump/mysql • Vue + PHP</p>
-      </div>
-    </div>
-    <div class="right">
-      <button class="btn" @click="refreshAll">Refresh</button>
-    </div>
-  </header>
 
-  <main id="app" class="container">
-    <section class="grid">
-      <!-- LEFT: Primary Databases -->
-      <div class="card">
-        <div class="card-head">
-          <h2>Primary Databases</h2>
-          <div class="pill">MySQL Server</div>
-        </div>
-
-        <div class="split">
-          <div class="list">
-            <div class="list-head">
-              <span>Databases</span>
-              <button class="btn ghost" @click="loadDatabases">Reload</button>
-            </div>
-
-            <div v-if="loading.dbs" class="muted">Loading databases…</div>
-            <div v-else-if="dbs.length === 0" class="muted">No databases found.</div>
-
-            <ul v-else class="ul">
-              <li
-                v-for="db in dbs"
-                :key="db"
-                :class="['li', selectedDb===db ? 'active' : '']"
-                @click="selectDb(db)"
-              >
-                <span class="mono">{{ db }}</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="list">
-            <div class="list-head">
-              <span>Tables (Selected DB)</span>
-              <button class="btn ghost" :disabled="!selectedDb" @click="loadTables">Reload</button>
-            </div>
-
-            <div v-if="!selectedDb" class="muted">Select a database to view tables.</div>
-            <div v-else-if="loading.tables" class="muted">Loading tables…</div>
-            <div v-else-if="tables.length === 0" class="muted">No tables found.</div>
-
-            <ul v-else class="ul">
-              <li
-                v-for="t in tables"
-                :key="t"
-                :class="['li', selectedTable===t ? 'active' : '']"
-                @click="selectedTable=t"
-              >
-                <span class="mono">{{ t }}</span>
-              </li>
-            </ul>
-          </div>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">DB</div>
+        <div>
+          <h1>Backup & Restore Mini-System</h1>
+          <p class="sub">MySQL using(XAMPP) • mysqldump/mysql • Vue + PHP</p>
         </div>
       </div>
-
-      <!-- RIGHT: Backup Databases -->
-      <div class="card">
-        <div class="card-head">
-          <h2>Backup Databases</h2>
-          <div class="pill">SQL Dump Files</div>
-        </div>
-
-        <div class="split">
-          <div class="list">
-            <div class="list-head">
-              <span>Backup Files</span>
-              <button class="btn ghost" @click="loadBackups">Reload</button>
-            </div>
-
-            <div v-if="loading.backups" class="muted">Loading backups…</div>
-            <div v-else-if="backups.length === 0" class="muted">No .sql backups found.</div>
-
-            <ul v-else class="ul">
-              <li
-                v-for="b in backups"
-                :key="b.filename"
-                :class="['li', selectedBackup?.filename===b.filename ? 'active' : '']"
-                @click="selectBackup(b)"
-              >
-                <div class="row-between">
-                  <span class="mono">{{ b.filename }}</span>
-                  <span class="tag">{{ b.size_human }}</span>
-                </div>
-                <div class="muted small">Modified: {{ b.modified }}</div>
-              </li>
-            </ul>
-          </div>
-
-          <div class="list">
-            <div class="list-head">
-              <span>Backup Details</span>
-            </div>
-
-            <div v-if="!selectedBackup" class="muted">Select a backup file to view details.</div>
-
-            <div v-else class="details">
-              <div class="kv"><span>File</span><span class="mono">{{ selectedBackup.filename }}</span></div>
-              <div class="kv"><span>Size</span><span>{{ selectedBackup.size_human }}</span></div>
-              <div class="kv"><span>Backup Time</span><span>{{ selectedBackup.modified }}</span></div>
-              <hr />
-              <div class="kv"><span>Last Restore</span><span>{{ selectedBackup.last_restore || 'Never' }}</span></div>
-              <div class="kv"><span>Restored To</span><span class="mono">{{ selectedBackup.restored_to || 'N/A' }}</span></div>
-              <button class="btn danger"
-                      :disabled="!selectedBackup || loading.action"
-                      @click="deleteBackup"> Delete Backup </button>
-            </div>
-
-            <div class="note">
-              <strong>Note:</strong> Backup/restore uses XAMPP’s <span class="mono">mysqldump.exe</span> and <span class="mono">mysql.exe</span>.
-            </div>
-          </div>
-        </div>
+      <div class="right">
+        <button class="btn" @click="refreshAll">Refresh</button>
       </div>
-    </section>
+    </header>
 
-    <!-- ACTIONS -->
-    <section class="grid">
-      <!-- Backup -->
-      <div class="card">
-        <div class="card-head">
-          <h2>Backup</h2>
-          <div class="pill">DB / Table</div>
-        </div>
 
-        <div class="form">
-          <label>Selected Database</label>
-          <input class="input mono" :value="selectedDb || ''" readonly placeholder="Select a database" />
-
-          <label>Table (optional)</label>
-          <input class="input mono" v-model.trim="backupTableInput" placeholder="Leave blank to backup entire DB" />
-
-          <div class="row">
-            <button class="btn primary" :disabled="!selectedDb || loading.action" @click="backupDatabase">
-              Backup Database
-            </button>
-            <button class="btn" :disabled="!selectedDb || !backupTableInput || loading.action" @click="backupTable">
-              Backup Table Only
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Restore -->
-      <div class="card">
-        <div class="card-head">
-          <h2>Restore</h2>
-          <div class="pill">SQL → DB</div>
-        </div>
-
-        <div class="form">
-          <label>Selected Backup File</label>
-          <input class="input mono" :value="selectedBackup?.filename || ''" readonly placeholder="Select a backup file" />
-
-          <label>Restore Mode</label>
-          <div class="row">
-            <label class="radio">
-              <input type="radio" value="new" v-model="restoreMode" />
-              New DB
-            </label>
-            <label class="radio">
-              <input type="radio" value="existing" v-model="restoreMode" />
-              Existing DB
-            </label>
+    <main class="container">
+      <section class="grid">
+        <!-- LEFT: Primary Databases -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Primary Databases</h2>
+            <div class="pill">MySQL Server</div>
           </div>
 
-          <div v-if="restoreMode==='new'">
-            <label>New Database Name</label>
-            <input class="input mono" v-model.trim="newDbName" placeholder="e.g., classicmodels_restored" />
+          <div class="split">
+            <div class="list">
+              <div class="list-head">
+                <span>Databases</span>
+                <button class="btn ghost" @click="loadDatabases">Reload</button>
+              </div>
+
+              <div v-if="loading.dbs" class="muted">Loading databases…</div>
+              <div v-else-if="dbs.length === 0" class="muted">No databases found.</div>
+
+              <ul v-else class="ul">
+                <li v-for="db in dbs" :key="db" :class="['li', selectedDb===db ? 'active' : '']" @click="selectDb(db)">
+                  <span class="mono">{{ db }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="list">
+              <div class="list-head">
+                <span>Tables (Selected DB)</span>
+                <button class="btn ghost" :disabled="!selectedDb" @click="loadTables">Reload</button>
+              </div>
+
+              <div v-if="!selectedDb" class="muted">Select a database to view tables.</div>
+              <div v-else-if="loading.tables" class="muted">Loading tables…</div>
+              <div v-else-if="tables.length === 0" class="muted">No tables found.</div>
+
+              <ul v-else class="ul">
+                <li v-for="t in tables" :key="t" :class="['li', selectedTable===t ? 'active' : '']"
+                  @click="selectedTable=t">
+                  <span class="mono">{{ t }}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Backup Databases -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Backup Databases</h2>
+            <div class="pill">SQL Dump Files</div>
           </div>
 
-          <div v-else>
-            <label>Choose Existing Database</label>
-            <select class="input mono" v-model="existingDb">
-              <option value="">-- select --</option>
-              <option v-for="db in dbs" :key="db" :value="db">{{ db }}</option>
-            </select>
+          <div class="split">
+            <div class="list">
+              <div class="list-head">
+                <span>Backup Files</span>
+                <button class="btn ghost" @click="loadBackups">Reload</button>
+              </div>
+
+              <div v-if="loading.backups" class="muted">Loading backups…</div>
+              <div v-else-if="backups.length === 0" class="muted">No .sql backups found.</div>
+
+              <ul v-else class="ul">
+                <li v-for="b in backups" :key="b.filename"
+                  :class="['li', selectedBackup?.filename===b.filename ? 'active' : '']" @click="selectBackup(b)">
+                  <div class="row-between">
+                    <span class="mono">{{ b.filename }}</span>
+                    <span class="tag">{{ b.size_human }}</span>
+                  </div>
+                  <div class="muted small">Modified: {{ b.modified }}</div>
+                </li>
+              </ul>
+            </div>
+
+            <div class="list">
+              <div class="list-head">
+                <span>Backup Details</span>
+              </div>
+
+              <div v-if="!selectedBackup" class="muted">Select a backup file to view details.</div>
+
+              <div v-else class="details">
+                <div class="kv"><span>File</span><span class="mono">{{ selectedBackup.filename }}</span></div>
+                <div class="kv"><span>Size</span><span>{{ selectedBackup.size_human }}</span></div>
+                <div class="kv"><span>Backup Time</span><span>{{ selectedBackup.modified }}</span></div>
+                <hr />
+                <div class="kv"><span>Last Restore</span><span>{{ selectedBackup.last_restore || 'Never' }}</span></div>
+                <div class="kv"><span>Restored To</span><span class="mono">{{ selectedBackup.restored_to || 'N/A'
+                    }}</span></div>
+                <button class="btn danger" :disabled="!selectedBackup || loading.action" @click="deleteBackup"> Delete
+                  Backup </button>
+              </div>
+
+              <div class="note">
+                <strong>Note:</strong> Backup/restore uses XAMPP’s <span class="mono">mysqldump.exe</span> and <span
+                  class="mono">mysql.exe</span>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACTIONS -->
+      <section class="grid">
+        <!-- Backup -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Backup</h2>
+            <div class="pill">DB / Table</div>
           </div>
 
-          <button class="btn danger" :disabled="!selectedBackup || loading.action" @click="restoreNow">
-            Restore Now
-          </button>
-        </div>
-      </div>
-    </section>
+          <div class="form">
+            <label>Selected Database</label>
+            <input class="input mono" :value="selectedDb || ''" readonly placeholder="Select a database" />
 
-    <!-- MANAGEMENT -->
-    <section class="grid">
-      <div class="card">
-        <div class="card-head">
-          <h2>DB & Table Management</h2>
-          <div class="pill">Create / Drop</div>
-        </div>
+            <label>Table (optional)</label>
+            <input class="input mono" v-model.trim="backupTableInput" placeholder="Leave blank to backup entire DB" />
 
-        <div class="form two-col">
-          <div>
-            <h3>Database</h3>
-            <label>Database Name</label>
-            <input class="input mono" v-model.trim="manageDbName" placeholder="e.g., test_db" />
             <div class="row">
-              <button class="btn primary" :disabled="!manageDbName || loading.action" @click="createDb">Create DB</button>
-              <button class="btn danger" :disabled="!manageDbName || loading.action" @click="dropDb">Drop DB</button>
+              <button class="btn primary" :disabled="!selectedDb || loading.action" @click="backupDatabase">
+                Backup Database
+              </button>
+              <button class="btn" :disabled="!selectedDb || !backupTableInput || loading.action" @click="backupTable">
+                Backup Table Only
+              </button>
             </div>
           </div>
+        </div>
 
-          <div>
-            <h3>Table</h3>
-            <label>In Database</label>
-            <input class="input mono" v-model.trim="manageTableDb" placeholder="e.g., test_db" />
-            <label>Table Name</label>
-            <input class="input mono" v-model.trim="manageTableName" placeholder="e.g., sample_table" />
+        <!-- Restore -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Restore</h2>
+            <div class="pill">SQL → DB</div>
+          </div>
+
+          <div class="form">
+            <label>Selected Backup File</label>
+            <input class="input mono" :value="selectedBackup?.filename || ''" readonly
+              placeholder="Select a backup file" />
+
+            <label>Restore Mode</label>
             <div class="row">
-              <button class="btn primary" :disabled="!manageTableDb || !manageTableName || loading.action" @click="createTable">Create Simple Table</button>
-              <button class="btn danger" :disabled="!manageTableDb || !manageTableName || loading.action" @click="dropTable">Drop Table</button>
+              <label class="radio">
+                <input type="radio" value="new" v-model="restoreMode" />
+                New DB
+              </label>
+              <label class="radio">
+                <input type="radio" value="existing" v-model="restoreMode" />
+                Existing DB
+              </label>
+            </div>
+
+            <div v-if="restoreMode==='new'">
+              <label>New Database Name</label>
+              <input class="input mono" v-model.trim="newDbName" placeholder="e.g., classicmodels_restored" />
+            </div>
+
+            <div v-else>
+              <label>Choose Existing Database</label>
+              <select class="input mono" v-model="existingDb">
+                <option value="">-- select --</option>
+                <option v-for="db in dbs" :key="db" :value="db">{{ db }}</option>
+              </select>
+            </div>
+
+            <button class="btn danger" :disabled="!selectedBackup || loading.action" @click="restoreNow">
+              Restore Now
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MANAGEMENT -->
+      <section class="grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>DB & Table Management</h2>
+            <div class="pill">Create / Drop</div>
+          </div>
+
+          <div class="form two-col">
+            <div>
+              <h3>Database</h3>
+              <label>Database Name</label>
+              <input class="input mono" v-model.trim="manageDbName" placeholder="e.g., test_db" />
+              <div class="row">
+                <button class="btn primary" :disabled="!manageDbName || loading.action" @click="createDb">Create
+                  DB</button>
+                <button class="btn danger" :disabled="!manageDbName || loading.action" @click="dropDb">Drop DB</button>
+              </div>
+            </div>
+
+            <div>
+              <h3>Table</h3>
+              <label>In Database</label>
+              <input class="input mono" v-model.trim="manageTableDb" placeholder="e.g., test_db" />
+              <label>Table Name</label>
+              <input class="input mono" v-model.trim="manageTableName" placeholder="e.g., sample_table" />
+              <div class="row">
+                <button class="btn primary" :disabled="!manageTableDb || !manageTableName || loading.action"
+                  @click="createTable">Create Simple Table</button>
+                <button class="btn danger" :disabled="!manageTableDb || !manageTableName || loading.action"
+                  @click="dropTable">Drop Table</button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Status / Messages -->
-      <div class="card">
-        <div class="card-head">
-          <h2>Status</h2>
-          <div class="pill">Logs</div>
-        </div>
-
-        <div class="status">
-          <div v-if="loading.action" class="muted">Working… please wait.</div>
-
-          <div v-if="message.text" :class="['msg', message.type]">
-            <strong>{{ message.type.toUpperCase() }}:</strong> {{ message.text }}
+        <!-- Status / Messages -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Status</h2>
+            <div class="pill">Logs</div>
           </div>
 
-          <div class="muted small">
-            Tip: Import <span class="mono">classicmodels</span> into XAMPP MySQL to satisfy the “pre-loaded database” requirement.
+          <div class="status">
+            <div v-if="loading.action" class="muted">Working… please wait.</div>
+
+            <div v-if="message.text" :class="['msg', message.type]">
+              <strong>{{ message.type.toUpperCase() }}:</strong> {{ message.text }}
+            </div>
+
+            <div class="muted small">
+              Tip: Import <span class="mono">classicmodels</span> into XAMPP MySQL to satisfy the “pre-loaded database”
+              requirement.
+            </div>
           </div>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
+  </div>
 
   <script src="assets/app.js"></script>
 </body>
+
 </html>

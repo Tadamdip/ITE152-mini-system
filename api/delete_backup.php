@@ -9,7 +9,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 $input = json_decode(file_get_contents("php://input"), true);
 $filename = trim($input["filename"] ?? "");
 // DEBUG (temporary)
-json_response(true, ["received" => $filename]);
+//json_response(true, ["received" => $filename]);
 
 if (!$filename || !preg_match("/^[A-Za-z0-9_.-]+\.sql$/", $filename)) {
   json_response(false, ["error" => "Invalid backup filename."]);
